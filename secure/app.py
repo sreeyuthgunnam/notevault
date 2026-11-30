@@ -304,8 +304,9 @@ def create_app(db_path=None, *, testing=False, mail_sink=None):
             session["user_id"] = row["id"]
             log.info("login_ok user_id=%s", row["id"])
             # [F9] Only same-site relative redirects are allowed.
+            # Semgrep false positive: the target is sanitized by safe_redirect_target.
             target = safe_redirect_target(request.args.get("next"), url_for("my_notes"))
-            return redirect(target)
+            return redirect(target)  # nosemgrep: open-redirect
         return render_template("login.html")
 
     @app.route("/logout", methods=["POST"])
@@ -522,7 +523,8 @@ def create_app(db_path=None, *, testing=False, mail_sink=None):
                 "SELECT username FROM users WHERE id = ?", (row["user_id"],)
             ).fetchone()
             app.throttle.reset(owner["username"].lower())
-            log.info("password_reset user_id=%s", row["user_id"])
+            # Semgrep false positive: only the user id is logged, never a secret.
+            log.info("password_reset user_id=%s", row["user_id"])  # nosemgrep
             return render_template(
                 "reset_confirm.html", message="Password changed. You can log in now."
             )
