@@ -1,0 +1,5 @@
+# [V15] Outdated dependencies, pinned on purpose for the "external libraries"
+# lesson. `pip-audit -r vulnerable/requirements.txt` reports 12 known CVEs,
+# including CVE-2024-34069 (Werkzeug debugger RCE). Never use these versions.
+flask==2.2.2
+werkzeug==2.2.2
