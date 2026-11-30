@@ -1,0 +1,156 @@
+# NoteVault CI: every push runs lint, tests + coverage, the exploit suite,
+# static analysis, dependency audit, the C memory-safety checks and a Docker
+# smoke test. The *secure* build must pass every gate; results for the
+# *vulnerable* build are collected as reports (it is expected to fail them).
+
+name: ci
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  PYTHON_VERSION: "3.12"
+  SEMGREP_VERSION: "1.187.0"
+
+jobs:
+  lint:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "${{ env.PYTHON_VERSION }}", cache: pip }
+      - run: pip install -r requirements-dev.txt
+      - name: Ruff lint (includes flake8-bandit "S" security rules)
+        run: ruff check .
+      - name: Ruff format check
+        run: ruff format --check .
+
+  test:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "${{ env.PYTHON_VERSION }}", cache: pip }
+      - run: pip install -r requirements-dev.txt
+      - name: Unit, integration, fuzz (Hypothesis) and exploit-regression tests
+        run: >-
+          pytest --cov --cov-report=term-missing --cov-report=xml
+          --cov-report=html --junitxml=junit.xml
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: coverage-report
+          path: |
+            htmlcov/
+            coverage.xml
+            junit.xml
+
+  exploits:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "${{ env.PYTHON_VERSION }}", cache: pip }
+      - run: pip install -r requirements-dev.txt
+      - name: Attack both builds (fails unless vulnerable=14/14 and secure=0/14)
+        run: python -m exploits.run_all --report exploit-results.md
+      - run: cat exploit-results.md >> "$GITHUB_STEP_SUMMARY"
+        if: always()
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: exploit-results
+          path: exploit-results.*
+
+  sast:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "${{ env.PYTHON_VERSION }}", cache: pip }
+      - run: pip install -r requirements-dev.txt "semgrep==${{ env.SEMGREP_VERSION }}"
+      - name: Fetch Semgrep community rules (Flask / Python security subset)
+        run: |
+          git clone --depth 1 https://github.com/semgrep/semgrep-rules.git /tmp/semgrep-rules
+          mkdir -p /tmp/community
+          for d in python/flask python/lang/security python/jinja2 \
+                   python/sqlalchemy/security generic/secrets; do
+            [ -d /tmp/semgrep-rules/$d ] && (cd /tmp/semgrep-rules && \
+              find $d -name '*.yaml' ! -name '*.test.yaml' -exec cp --parents {} /tmp/community/ \;)
+          done
+      - name: Unit-test our custom Semgrep rules
+        run: semgrep --metrics=off --test semgrep-rules/
+      - name: "Gate: Bandit must find nothing in the secure build"
+        run: bandit -r secure -ll
+      - name: "Gate: custom rules must find nothing in the secure build"
+        run: semgrep --metrics=off --error --config semgrep-rules/notevault.yml secure
+      - name: "Gate: community rules must find nothing in the secure build"
+        run: semgrep --metrics=off --error --config /tmp/community secure
+      - name: Tool comparison report (both builds)
+        if: always()
+        run: |
+          python scripts/static_analysis_report.py --community /tmp/community \
+            --out static-analysis.md
+          cat static-analysis.md >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: static-analysis
+          path: static-analysis.*
+
+  dependencies:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "${{ env.PYTHON_VERSION }}", cache: pip }
+      - run: pip install "pip-audit==2.10.1"
+      - name: "Gate: secure build dependencies have no known CVEs"
+        run: pip-audit -r requirements.txt
+      - name: Report CVEs in the vulnerable build's outdated dependencies (expected)
+        run: pip-audit -r vulnerable/requirements.txt --desc || true
+
+  memory-c:
+    runs-on: ubuntu-24.04
+    defaults:
+      run: { working-directory: memory-c }
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y clang-18 libclang-rt-18-dev
+      - run: make all CC=clang-18
+      - name: Parser unit tests (ASan + UBSan)
+        run: make test CC=clang-18
+      - name: Overflow demo (vulnerable / hardened / fixed)
+        run: make demo CC=clang-18
+      - name: Show binary hardening
+        run: make hardening CC=clang-18
+      - name: "Gate: fuzzing the fixed parser for 60s finds no crash"
+        run: make fuzz-fixed CC=clang-18 FUZZTIME=60
+      - name: Fuzzing the vulnerable parser must find a crash
+        run: |
+          make fuzz-vuln CC=clang-18 FUZZTIME=60
+          ls build/crash-* && echo "crash found as expected"
+
+  docker:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "${{ env.PYTHON_VERSION }}", cache: pip }
+      - run: pip install -r requirements-dev.txt
+      - name: Build and start both containers
+        run: docker compose up --build --detach --wait
+      - name: Attack the running containers
+        run: |
+          python -m exploits.run_all --target http://127.0.0.1:5001 --variant vulnerable --expect all
+          python -m exploits.run_all --target http://127.0.0.1:5002 --variant secure --expect none
+      - name: Container logs
+        if: always()
+        run: docker compose logs
+      - run: docker compose down --volumes
+        if: always()
