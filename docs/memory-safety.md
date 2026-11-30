@@ -21,6 +21,13 @@ The hardened build shows that **compiler mitigations turn a takeover into a
 crash** (a denial of service, but no compromise). Only fixing the code makes
 it correct.
 
+**Toolchain matters.** The hardened build uses GCC. With clang 18 the same
+flags do *not* stop this overflow: clang's `_FORTIFY_SOURCE` only knows the
+size of the whole struct (20 bytes), not of the `username[16]` member, so a
+17-byte copy looks in-bounds and the program still prints `ADMIN`. We found
+this while verifying the project from a fresh clone. It's one more reason
+mitigations are a safety net, not a fix.
+
 ### Mitigations (`make -C memory-c hardening`)
 
 | Mitigation | `login_vuln` | `login_fixed` | Stops |

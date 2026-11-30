@@ -7,6 +7,11 @@
 #   make hardening    show which mitigations each binary has
 
 CC         = clang
+# The hardened builds use GCC on purpose: GCC's _FORTIFY_SOURCE knows the size of
+# a struct *member* (username[16]), while clang 18 only knows the whole struct
+# (20 bytes), so clang lets the 17-byte overflow through. Mitigations depend on
+# the toolchain -- another reason they are a safety net, not a fix.
+HCC       ?= gcc
 WARN       = -Wall -Wextra -Wformat=2 -Wconversion -Wno-sign-conversion
 # No protections at all: what an old/careless build looks like.
 UNSAFE     = -O0 -fno-stack-protector -U_FORTIFY_SOURCE -D_FORTIFY_SOURCE=0 -no-pie -z execstack
@@ -29,10 +34,10 @@ $(BUILD)/login_vuln: login_vuln.c | $(BUILD)
 	$(CC) $(UNSAFE) -w -o $@ $<
 
 $(BUILD)/login_vuln_hardened: login_vuln.c | $(BUILD)
-	$(CC) $(HARDENED) -w -o $@ $<
+	$(HCC) $(HARDENED) -w -o $@ $<
 
 $(BUILD)/login_fixed: login_fixed.c | $(BUILD)
-	$(CC) $(HARDENED) $(WARN) -Werror -o $@ $<
+	$(HCC) $(HARDENED) $(WARN) -Werror -o $@ $<
 
 $(BUILD)/test_record: test_record.c note_record_fixed.c note_record.h | $(BUILD)
 	$(CC) $(SANITIZE) $(WARN) -Werror -o $@ test_record.c note_record_fixed.c
