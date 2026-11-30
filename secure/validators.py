@@ -5,7 +5,10 @@ Strategy (course module 2, "Input Validation"):
   2. Clean               -> drop control / zero-width / bidi-override characters.
   3. Validate by allowlist -> full-match regexes and explicit length bounds.
   4. Reject, don't repair -> invalid input raises ValidationError; the caller
-     shows a generic message. We never try to "fix" dangerous input.
+     shows a generic message. Identifiers (usernames, emails) are validated in
+     *strict* mode: hidden characters cause rejection instead of being removed,
+     so "ali\x00ce" can never silently become "alice". Free text (notes,
+     comments) has invisible characters removed, then is length-checked.
 
 Output encoding (escaping) is a *separate* defense handled by Jinja2
 autoescaping; validation alone is never relied on to stop XSS.
@@ -67,10 +70,11 @@ _STRIP_CATEGORIES = {"Cc", "Cf"}
 
 
 # ---------------------------------------------------------------- cleaning --
-def clean_text(value, *, max_len, multiline=False, field="Input", required=True):
+def clean_text(value, *, max_len, multiline=False, field="Input", required=True, strict=False):
     """Canonicalize and clean free text, then enforce length bounds.
 
-    Returns the cleaned string or raises ValidationError.
+    With strict=True, any control/format character is an error instead of
+    being stripped. Returns the cleaned string or raises ValidationError.
     """
     if value is None:
         value = ""
@@ -84,6 +88,10 @@ def clean_text(value, *, max_len, multiline=False, field="Input", required=True)
     if multiline:
         value = value.replace("\r\n", "\n").replace("\r", "\n")
     allowed = {"\n", "\t"} if multiline else set()
+    if strict and any(
+        ch not in allowed and unicodedata.category(ch) in _STRIP_CATEGORIES for ch in value
+    ):
+        raise ValidationError(f"{field} contains invalid characters.")
     value = "".join(
         ch for ch in value if ch in allowed or unicodedata.category(ch) not in _STRIP_CATEGORIES
     )
@@ -98,14 +106,14 @@ def clean_text(value, *, max_len, multiline=False, field="Input", required=True)
 
 # -------------------------------------------------------------- validators --
 def validate_username(value):
-    value = clean_text(value, max_len=20, field="Username")
+    value = clean_text(value, max_len=20, field="Username", strict=True)
     if not USERNAME_RE.fullmatch(value):
         raise ValidationError("Username must be 3-20 characters: letters, digits, or underscore.")
     return value
 
 
 def validate_email(value):
-    value = clean_text(value, max_len=EMAIL_MAX, field="Email").lower()
+    value = clean_text(value, max_len=EMAIL_MAX, field="Email", strict=True).lower()
     if ".." in value or not EMAIL_RE.fullmatch(value):
         raise ValidationError("Please enter a valid email address.")
     return value

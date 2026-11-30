@@ -22,6 +22,8 @@ class TestUsername:
             "<script>",
             "admin' --",
             "élodie",
+            "alice\n",
+            "ali\x00ce",
             None,
         ],
     )
@@ -160,3 +162,16 @@ class TestSafeRedirect:
     def test_blocks_offsite_and_tricky_targets(self, target):
         assert v.safe_redirect_target(target, default="/home") == "/home"
 
+
+class TestStrictIdentifiers:
+    @pytest.mark.parametrize("bad", ["ali\x00ce", "ali\u200bce", "alice\u202e", "alice\n"])
+    def test_hidden_characters_in_identifiers_are_rejected_not_stripped(self, bad):
+        with pytest.raises(ValidationError, match="invalid characters"):
+            v.validate_username(bad)
+
+    def test_hidden_characters_in_email_rejected(self):
+        with pytest.raises(ValidationError):
+            v.validate_email("a\u200b@b.com")
+
+    def test_free_text_is_cleaned_instead(self):
+        assert v.validate_title("ali\u200bce") == "alice"
