@@ -1,0 +1,240 @@
+# Custom Semgrep rules for the vulnerability classes covered in
+# SECURE PROGRAMMING (Fall 2026). Each rule maps to a NoteVault vuln ID.
+#
+#   semgrep --config semgrep-rules/notevault.yml vulnerable/ secure/
+#   semgrep --test semgrep-rules/        # run the rule unit tests
+#
+# Design notes:
+#  * Rules prefer precise structural patterns over regexes where possible,
+#    so they don't fire on harmless look-alikes (low false-positive rate).
+#  * A few rules are deliberately heuristic (marked "heuristic" in metadata)
+#    because the property they look for (e.g. authorization) can't be proven
+#    by pattern matching. They are there to prompt a human reviewer.
+
+rules:
+  # ---------------------------------------------------------------- V1/V2 --
+  - id: nv-sql-built-from-strings
+    message: >-
+      SQL query is built with an f-string, %-formatting, .format() or '+'.
+      User input can change the structure of the query (SQL injection).
+      Use a parameterized query: db.execute("... WHERE id = ?", (value,)).
+    severity: ERROR
+    languages: [python]
+    metadata:
+      notevault-id: [V1, V2]
+      cwe: "CWE-89: SQL Injection"
+      owasp: "A03:2021 Injection"
+      course-topic: "13 SQL-related"
+    pattern-either:
+      # <... f"..." ...> also matches implicit concatenation like "SELECT " f"{x}"
+      - pattern: $DB.execute(<... f"..." ...>, ...)
+      - pattern: $DB.execute("..." % $ARGS, ...)
+      - pattern: $DB.execute(<... "..." + $X ...>, ...)
+      - pattern: $DB.execute($STR.format(...), ...)
+      - pattern: $DB.executescript(<... f"..." ...>)
+      - pattern: run_query(<... f"..." ...>, ...)
+      - pattern: run_query(<... "..." + $X ...>, ...)
+      - pattern: |
+          $Q = f"..."
+          ...
+          $DB.execute($Q, ...)
+
+  # ------------------------------------------------------------------- V3/V4 --
+  - id: nv-jinja-safe-filter
+    message: >-
+      Template output marked '|safe' disables Jinja2 auto-escaping. If the value
+      contains user input this is Cross-Site Scripting. Remove '|safe' (or
+      sanitize with an allowlist HTML sanitizer if rich text is truly needed).
+    severity: ERROR
+    languages: [generic]
+    paths:
+      include: ["*.html", "*.jinja", "*.j2"]
+    metadata:
+      notevault-id: [V3, V4]
+      cwe: "CWE-79: Cross-site Scripting"
+      owasp: "A03:2021 Injection"
+      course-topic: "XSS Attack"
+    pattern-regex: '\{\{[^}]*\|\s*safe\s*\}\}'
+
+  - id: nv-markup-on-request-data
+    message: >-
+      markupsafe.Markup() marks a string as already-safe HTML. Wrapping request
+      data in Markup bypasses auto-escaping (XSS).
+    severity: ERROR
+    languages: [python]
+    metadata:
+      notevault-id: [V3, V4]
+      cwe: "CWE-79: Cross-site Scripting"
+    pattern-either:
+      - pattern: Markup(<... request.$ATTR ...>)
+      - pattern: markupsafe.Markup(<... request.$ATTR ...>)
+
+  # --------------------------------------------------------------------- V5 --
+  - id: nv-flask-app-without-csrf
+    message: >-
+      Flask app is created without CSRFProtect. Any state-changing form can be
+      submitted by a malicious third-party site (CSRF). Add
+      flask_wtf.csrf.CSRFProtect(app) and put {{ csrf_token() }} in every form.
+    severity: ERROR
+    languages: [python]
+    metadata:
+      notevault-id: [V5]
+      cwe: "CWE-352: Cross-Site Request Forgery"
+      course-topic: "CSRF Attack"
+    patterns:
+      - pattern: $APP = Flask(...)
+      - pattern-not-inside: |
+          $APP = Flask(...)
+          ...
+          CSRFProtect($APP)
+
+  - id: nv-state-change-via-get
+    message: >-
+      Route that changes state (logout/delete/reset) accepts GET. GET requests
+      can be triggered by an <img> tag on any site. Require POST + CSRF token.
+    severity: WARNING
+    languages: [python]
+    metadata:
+      notevault-id: [V5]
+      cwe: "CWE-352: Cross-Site Request Forgery"
+    patterns:
+      - pattern: |
+          @$APP.route($PATH)
+          def $FUNC(...):
+            ...
+      - metavariable-regex:
+          metavariable: $PATH
+          regex: (?i).*(logout|delete|remove).*
+
+  # --------------------------------------------------------------------- V6 --
+  - id: nv-insecure-random
+    message: >-
+      The 'random' module is a predictable PRNG (Mersenne Twister); seeding it
+      with the time makes outputs trivially guessable. Use the 'secrets' module
+      (secrets.token_urlsafe, secrets.randbelow) for tokens, codes and keys.
+    severity: ERROR
+    languages: [python]
+    metadata:
+      notevault-id: [V6]
+      cwe: "CWE-338: Use of Cryptographically Weak PRNG"
+      course-topic: "15 PRNG"
+    pattern-either:
+      - pattern: random.seed(...)
+      - pattern: random.randint(...)
+      - pattern: random.randrange(...)
+      - pattern: random.random()
+      - pattern: random.choice(...)
+      - pattern: random.choices(...)
+      - pattern: random.getrandbits(...)
+
+  # --------------------------------------------------------------------- V7 --
+  - id: nv-hardcoded-flask-secret
+    message: >-
+      Flask SECRET_KEY is hard-coded. Anyone who reads the source (or guesses
+      the default) can forge signed session cookies and impersonate any user.
+      Load it from the environment or a protected file.
+    severity: ERROR
+    languages: [python]
+    metadata:
+      notevault-id: [V7]
+      cwe: "CWE-798: Use of Hard-coded Credentials"
+    pattern-either:
+      - pattern: $APP.config["SECRET_KEY"] = "..."
+      - pattern: $APP.secret_key = "..."
+      - pattern: $APP.config.update(..., SECRET_KEY="...", ...)
+      - pattern: '$APP.config.update({..., "SECRET_KEY": "...", ...})'
+
+  - id: nv-role-trusted-from-session
+    message: >-
+      The user's role/privilege is read from (or stored in) the client-side
+      session cookie. Store only the user id in the session and load the role
+      from the database on every request.
+    severity: WARNING
+    languages: [python]
+    metadata:
+      notevault-id: [V7]
+      cwe: "CWE-565: Reliance on Cookies without Validation"
+    pattern-either:
+      - pattern: session.get("role", ...)
+      - pattern: session["role"] = $X
+      - pattern: session.get("is_admin", ...)
+      - pattern: session["is_admin"] = $X
+
+  # --------------------------------------------------------------------- V8 --
+  - id: nv-object-lookup-without-owner-check
+    message: >-
+      (heuristic) A record is fetched by id with no ownership or visibility
+      condition in the same WHERE clause. Check that the current user is
+      allowed to see it (IDOR / broken object-level authorization).
+    severity: WARNING
+    languages: [python]
+    metadata:
+      notevault-id: [V8]
+      cwe: "CWE-639: Authorization Bypass Through User-Controlled Key"
+      confidence: heuristic
+    pattern-regex: '(?i)\bWHERE\s+\w+\.id\s*=\s*(\?|\{\w+\})\s*"'
+
+  # --------------------------------------------------------------------- V9 --
+  - id: nv-open-redirect
+    message: >-
+      redirect() target comes from the request. An attacker can craft a link
+      to your site that bounces users to a phishing page. Only allow
+      same-site relative paths.
+    severity: ERROR
+    languages: [python]
+    metadata:
+      notevault-id: [V9]
+      cwe: "CWE-601: Open Redirect"
+    patterns:
+      - pattern-either:
+          - pattern: redirect(<... request.args ...>)
+          - pattern: redirect(<... request.form ...>)
+          - pattern: redirect(<... request.values ...>)
+      - pattern-not: redirect(safe_redirect_target(...))
+
+  # -------------------------------------------------------------------- V10 --
+  - id: nv-traceback-sent-to-client
+    message: >-
+      A stack trace is sent to the client. Tracebacks reveal file paths, code
+      and SQL that help attackers. Log it server-side and show a generic
+      message with an incident id instead.
+    severity: ERROR
+    languages: [python]
+    metadata:
+      notevault-id: [V10]
+      cwe: "CWE-209: Information Exposure Through an Error Message"
+      course-topic: "07 Errors / Failure modes"
+    pattern-either:
+      - pattern: render_template(..., $K=traceback.format_exc(), ...)
+      - pattern: return <... traceback.format_exc() ...>
+      - pattern: $APP.run(..., debug=True, ...)
+
+  - id: nv-exception-text-sent-to-client
+    message: >-
+      Raw exception text is rendered for the user. Exception messages often
+      contain internal details (SQL, paths). Show a generic message instead.
+    severity: WARNING
+    languages: [python]
+    metadata:
+      notevault-id: [V10]
+      cwe: "CWE-209: Information Exposure Through an Error Message"
+    patterns:
+      - pattern-inside: |
+          @$APP.errorhandler(Exception)
+          def $H($E):
+            ...
+      - pattern: render_template(..., message=<... $E ...>, ...)
+
+  # -------------------------------------------------------------------- V11 --
+  - id: nv-plaintext-password-column
+    message: >-
+      SQL writes or compares a plaintext 'password' column. Passwords must be
+      stored as a salted, slow hash (Argon2id/bcrypt/scrypt) and verified in
+      code with a constant-time check, never compared in SQL.
+    severity: ERROR
+    languages: [python]
+    metadata:
+      notevault-id: [V11]
+      cwe: "CWE-256: Plaintext Storage of a Password"
+      course-topic: "16 Privacy-preserving storage"
+    pattern-regex: '(?i)(INSERT\s+INTO\s+users\s*\([^)]*\bpassword\b(?!_)|SET\s+password\s*=|AND\s+password\s*=)'

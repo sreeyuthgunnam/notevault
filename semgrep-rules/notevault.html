@@ -1,0 +1,9 @@
+<!-- Test cases for the generic (template) rule in notevault.yml -->
+<!-- ruleid: nv-jinja-safe-filter -->
+<p>{{ comment.body|safe }}</p>
+<!-- ruleid: nv-jinja-safe-filter -->
+<h2>Results for {{ q | safe }}</h2>
+<!-- ok: nv-jinja-safe-filter -->
+<p>{{ comment.body }}</p>
+<!-- ok: nv-jinja-safe-filter -->
+<p>{{ "safe" }} and a word like safety</p>
