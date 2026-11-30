@@ -107,3 +107,24 @@ def test_concurrent_token_use_only_succeeds_once(tmp_path):
         t.join()
     assert results.count(True) == 1
 
+
+def test_reset_link_ignores_host_header(app, mailbox):
+    """Regression: password-reset poisoning via a forged Host header.
+
+    (CSRF is disabled here only because the test client won't send the session
+    cookie to a different host; the attack itself doesn't need CSRF.)
+    """
+    app.config["WTF_CSRF_ENABLED"] = False
+    app.test_client().post("/reset", data={"username": "alice"}, headers={"Host": "evil.example"})
+    body = mailbox[-1][2]
+    assert "evil.example" not in body
+    assert "http://127.0.0.1:5002/reset/confirm?token=" in body
+
+
+def test_reset_link_uses_configured_base_url(tmp_path, monkeypatch):
+    monkeypatch.setenv("NOTEVAULT_BASE_URL", "https://notes.example.edu")
+    mail = []
+    app = create_app(str(tmp_path / "b.db"), mail_sink=lambda *m: mail.append(m))
+    app.config["WTF_CSRF_ENABLED"] = False
+    app.test_client().post("/reset", data={"username": "alice"})
+    assert "https://notes.example.edu/reset/confirm?token=" in mail[-1][2]

@@ -99,6 +99,9 @@ def create_app(db_path=None, *, testing=False, mail_sink=None):
         # [F12] Reject oversized request bodies before they reach our code.
         MAX_CONTENT_LENGTH=64 * 1024,
         WTF_CSRF_TIME_LIMIT=None,  # token lives as long as the session
+        # Links in emails are built from this fixed origin, never from the
+        # request's Host header (prevents password-reset poisoning).
+        PUBLIC_BASE_URL=os.environ.get("NOTEVAULT_BASE_URL", "http://127.0.0.1:5002"),
     )
     app.mail_sink = mail_sink or _console_mail
     app.throttle = security.LoginThrottle()
@@ -476,7 +479,12 @@ def create_app(db_path=None, *, testing=False, mail_sink=None):
                     (row["id"], token_hash, time.time() + security.RESET_TOKEN_TTL_SECONDS),
                 )
                 db.commit()
-                link = url_for("reset_confirm", token=token, _external=True)
+                # Found by Semgrep's community rule flask-url-for-external-true:
+                # url_for(_external=True) trusts the Host header, so an attacker
+                # could make the emailed link point at their own server.
+                link = app.config["PUBLIC_BASE_URL"].rstrip("/") + url_for(
+                    "reset_confirm", token=token
+                )
                 app.mail_sink(
                     row["email"],
                     "Reset your NoteVault password",
