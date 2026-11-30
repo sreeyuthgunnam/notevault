@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block title %}Admin{% endblock %}
+{% block content %}
+<div class="card">
+  <h1>Admin: all users</h1>
+  <table>
+    <tr><th>ID</th><th>Username</th><th>Email</th><th>Password</th><th>Role</th></tr>
+    {% for u in users %}
+    <tr><td>{{ u.id }}</td><td>{{ u.username }}</td><td>{{ u.email }}</td>
+        <td><code>{{ u.password }}</code></td><td>{{ u.role }}</td></tr>
+    {% endfor %}
+  </table>
+</div>
+{% endblock %}

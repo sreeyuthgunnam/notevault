@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}NoteVault{% endblock %} · NoteVault</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+  <div class="banner vulnerable">VULNERABLE BUILD &mdash; FOR CLASSROOM ATTACK DEMOS ONLY</div>
+  <header>
+    <a class="brand" href="{{ url_for('index') }}">NoteVault</a>
+    <nav>
+      <a href="{{ url_for('index') }}">Public notes</a>
+      <a href="{{ url_for('search') }}">Search</a>
+      {% if user %}
+        <a href="{{ url_for('my_notes') }}">My notes</a>
+        <a href="{{ url_for('new_note') }}">New note</a>
+        <a href="{{ url_for('profile') }}">Profile</a>
+        {% if user.role == 'admin' %}<a href="{{ url_for('admin') }}">Admin</a>{% endif %}
+      {% endif %}
+    </nav>
+    {% if user %}
+      <span class="who">Signed in as <strong>{{ user.username }}</strong></span>
+      <a href="{{ url_for('logout') }}">Log out</a>
+    {% else %}
+      <a href="{{ url_for('login') }}">Log in</a>
+      <a href="{{ url_for('register') }}">Register</a>
+    {% endif %}
+  </header>
+  <main>{% block content %}{% endblock %}</main>
+</body>
+</html>

@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% block title %}{{ note.title }}{% endblock %}
+{% block content %}
+<div class="card">
+  <h1>{{ note.title }} <span class="tag">{{ 'public' if note.is_public else 'private' }}</span></h1>
+  <p class="muted">by {{ note.username }}</p>
+  {# [V3] body rendered as raw HTML #}
+  <div class="note-body">{{ note.body|safe }}</div>
+</div>
+<div class="card">
+  <h2>Comments</h2>
+  <ul class="list">
+  {% for c in comments %}
+    {# [V3] Stored XSS: comment rendered as raw HTML #}
+    <li><strong>{{ c.username }}:</strong> {{ c.body|safe }}</li>
+  {% else %}
+    <li class="muted">No comments yet.</li>
+  {% endfor %}
+  </ul>
+  {% if user %}
+  <form method="post" action="{{ url_for('add_comment', note_id=note.id) }}">
+    <label for="body">Add a comment</label>
+    <textarea id="body" name="body"></textarea>
+    <button type="submit">Post comment</button>
+  </form>
+  {% endif %}
+</div>
+{% endblock %}

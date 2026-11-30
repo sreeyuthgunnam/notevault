@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% block title %}Search{% endblock %}
+{% block content %}
+<div class="card">
+  <h1>Search public notes</h1>
+  <form method="get">
+    <input name="q" type="search" placeholder="Search..." value="{{ q }}">
+    <button type="submit">Search</button>
+  </form>
+</div>
+{% if q %}
+<div class="card">
+  {# [V4] Reflected XSS: query echoed as raw HTML #}
+  <h2>Results for: {{ q|safe }}</h2>
+  <ul class="list">
+  {% for r in results %}
+    <li><a href="{{ url_for('view_note', note_id=r[0]) }}">{{ r[1] }}</a>
+      <span class="muted">by {{ r[3] }}</span><br><span class="muted">{{ r[2] }}</span></li>
+  {% else %}
+    <li class="muted">No matches.</li>
+  {% endfor %}
+  </ul>
+</div>
+{% endif %}
+{% endblock %}

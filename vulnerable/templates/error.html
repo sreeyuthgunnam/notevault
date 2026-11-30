@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% block title %}Error {{ code }}{% endblock %}
+{% block content %}
+<div class="card">
+  <h1>Error {{ code }}</h1>
+  <p class="error">{{ message }}</p>
+  {# [V10] Debug details leaked to every visitor #}
+  {% if sql %}<h2>Last SQL query</h2><pre class="trace">{{ sql }}</pre>{% endif %}
+  {% if trace %}<h2>Traceback</h2><pre class="trace">{{ trace }}</pre>{% endif %}
+</div>
+{% endblock %}

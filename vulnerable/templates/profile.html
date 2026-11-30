@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block title %}Profile{% endblock %}
+{% block content %}
+<div class="card">
+  <h1>Profile</h1>
+  {% if message %}<p class="message">{{ message }}</p>{% endif %}
+  <p>Current email: <strong>{{ email }}</strong></p>
+  <form method="post">
+    <label for="email">New email</label>
+    <input id="email" name="email" type="text">
+    <button type="submit">Update email</button>
+  </form>
+</div>
+{% endblock %}

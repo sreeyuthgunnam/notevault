@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% block title %}New note{% endblock %}
+{% block content %}
+<div class="card">
+  <h1>New note</h1>
+  <form method="post">
+    <label for="title">Title</label>
+    <input id="title" name="title" type="text">
+    <label for="body">Body (HTML allowed)</label>
+    <textarea id="body" name="body"></textarea>
+    <label class="checkbox"><input type="checkbox" name="is_public" value="1"> Public</label>
+    <button type="submit">Save</button>
+  </form>
+</div>
+{% endblock %}

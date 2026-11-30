@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block title %}Enter reset code{% endblock %}
+{% block content %}
+<div class="card">
+  <h1>Enter your reset code</h1>
+  {% if message %}<p class="message">{{ message }}</p>{% endif %}
+  <form method="post">
+    <label for="username">Username</label>
+    <input id="username" name="username" type="text">
+    <label for="token">Reset code</label>
+    <input id="token" name="token" type="text">
+    <label for="password">New password</label>
+    <input id="password" name="password" type="password">
+    <button type="submit">Change password</button>
+  </form>
+</div>
+{% endblock %}
