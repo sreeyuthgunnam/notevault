@@ -1,0 +1,41 @@
+{
+  "Bandit": {
+    "vulnerable_findings": 17,
+    "secure_findings": 0,
+    "classes_detected": [
+      "V1",
+      "V2",
+      "V6",
+      "V7"
+    ]
+  },
+  "Semgrep community": {
+    "vulnerable_findings": 11,
+    "secure_findings": 0,
+    "classes_detected": [
+      "V1",
+      "V2",
+      "V3",
+      "V4",
+      "V7",
+      "V9"
+    ]
+  },
+  "NoteVault custom rules": {
+    "vulnerable_findings": 35,
+    "secure_findings": 0,
+    "classes_detected": [
+      "V1",
+      "V2",
+      "V3",
+      "V4",
+      "V5",
+      "V6",
+      "V7",
+      "V8",
+      "V9",
+      "V10",
+      "V11"
+    ]
+  }
+}
