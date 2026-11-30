@@ -1,0 +1,33 @@
+# Run both builds side by side:   docker compose up --build
+#   vulnerable -> http://127.0.0.1:5001
+#   secure     -> http://127.0.0.1:5002
+# Ports are bound to 127.0.0.1 so the vulnerable app is never exposed to the network.
+services:
+  vulnerable:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.vulnerable
+    ports:
+      - "127.0.0.1:5001:5001"
+
+  secure:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.secure
+    ports:
+      - "127.0.0.1:5002:5002"
+    environment:
+      NOTEVAULT_BASE_URL: "http://127.0.0.1:5002"
+      # For a real deployment also set NOTEVAULT_SECRET_KEY and NOTEVAULT_HTTPS=1.
+    read_only: true
+    tmpfs:
+      - /tmp
+    volumes:
+      - secure-data:/app/secure/instance
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+
+volumes:
+  secure-data:

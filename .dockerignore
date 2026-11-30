@@ -1,0 +1,10 @@
+.git
+**/__pycache__
+**/instance
+**/*.db
+memory-c/build
+.pytest_cache
+.coverage
+htmlcov
+docs
+tests
