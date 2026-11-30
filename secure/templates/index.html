@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% block title %}Public notes{% endblock %}
+{% block content %}
+<div class="card">
+  <h1>Public notes</h1>
+  <ul class="list">
+  {% for n in notes %}
+    <li><a href="{{ url_for('view_note', note_id=n.id) }}">{{ n.title }}</a>
+      <span class="muted">by {{ n.username }} · {{ n.comments }} comment(s)</span></li>
+  {% else %}
+    <li class="muted">No public notes yet.</li>
+  {% endfor %}
+  </ul>
+</div>
+{% endblock %}

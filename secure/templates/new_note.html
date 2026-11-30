@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block title %}New note{% endblock %}
+{% block content %}
+<div class="card">
+  <h1>New note</h1>
+  {% if error %}<p class="error">{{ error }}</p>{% endif %}
+  <form method="post">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <label for="title">Title</label>
+    <input id="title" name="title" type="text" required maxlength="120">
+    <label for="body">Body (plain text)</label>
+    <textarea id="body" name="body" required maxlength="10000"></textarea>
+    <label class="checkbox"><input type="checkbox" name="is_public" value="1"> Public</label>
+    <button type="submit">Save</button>
+  </form>
+</div>
+{% endblock %}

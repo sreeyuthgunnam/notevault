@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% block title %}Search{% endblock %}
+{% block content %}
+<div class="card">
+  <h1>Search public notes</h1>
+  {% if error %}<p class="error">{{ error }}</p>{% endif %}
+  <form method="get">
+    <input name="q" type="search" placeholder="Search..." value="{{ q }}" maxlength="100">
+    <button type="submit">Search</button>
+  </form>
+</div>
+{% if q %}
+<div class="card">
+  {# [F4] Auto-escaped #}
+  <h2>Results for: {{ q }}</h2>
+  <ul class="list">
+  {% for r in results %}
+    <li><a href="{{ url_for('view_note', note_id=r.id) }}">{{ r.title }}</a>
+      <span class="muted">by {{ r.username }}</span><br><span class="muted">{{ r.body }}</span></li>
+  {% else %}
+    <li class="muted">No matches.</li>
+  {% endfor %}
+  </ul>
+</div>
+{% endif %}
+{% endblock %}

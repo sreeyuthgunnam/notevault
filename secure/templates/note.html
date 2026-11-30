@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% block title %}{{ note.title }}{% endblock %}
+{% block content %}
+<div class="card">
+  <h1>{{ note.title }} <span class="tag">{{ 'public' if note.is_public else 'private' }}</span></h1>
+  <p class="muted">by {{ note.username }}</p>
+  {# [F3] Plain text, auto-escaped #}
+  <div class="note-body">{{ note.body }}</div>
+</div>
+<div class="card">
+  <h2>Comments</h2>
+  {% if error %}<p class="error">{{ error }}</p>{% endif %}
+  <ul class="list">
+  {% for c in comments %}
+    <li><strong>{{ c.username }}:</strong> {{ c.body }}</li>
+  {% else %}
+    <li class="muted">No comments yet.</li>
+  {% endfor %}
+  </ul>
+  {% if user %}
+  <form method="post" action="{{ url_for('add_comment', note_id=note.id) }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <label for="body">Add a comment</label>
+    <textarea id="body" name="body" required maxlength="1000"></textarea>
+    <button type="submit">Post comment</button>
+  </form>
+  {% endif %}
+</div>
+{% endblock %}
