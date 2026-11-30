@@ -1,0 +1,15 @@
+__pycache__/
+*.pyc
+.pytest_cache/
+.hypothesis/
+.ruff_cache/
+.coverage
+coverage.xml
+junit.xml
+htmlcov/
+*.db
+**/instance/
+memory-c/build/
+crash-*
+.venv/
+venv/

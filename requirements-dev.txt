@@ -1,0 +1,10 @@
+-r requirements.txt
+# Testing
+pytest==9.1.1
+pytest-cov==7.1.0
+hypothesis==6.170.27
+requests==2.34.2
+# Static analysis / supply chain
+ruff==0.17.6
+bandit==1.9.4
+pip-audit==2.10.1

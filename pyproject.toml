@@ -1,0 +1,30 @@
+[project]
+name = "notevault"
+version = "1.0.0"
+description = "Secure Programming final project: a vulnerable vs. hardened Flask app"
+requires-python = ">=3.11"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+markers = ["slow: runs the full exploit suite against live servers"]
+addopts = "-q"
+
+[tool.coverage.run]
+source = ["secure"]
+branch = true
+
+[tool.coverage.report]
+show_missing = true
+skip_covered = false
+fail_under = 90
+exclude_lines = ["pragma: no cover", "if __name__ == .__main__.:"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+extend-exclude = ["memory-c", "semgrep-rules"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "B", "I", "S", "UP", "PLE"]  # PLE2502: Trojan Source (bidi chars)
+# The vulnerable build and the exploit code are insecure on purpose.
+per-file-ignores = { "vulnerable/*" = ["S"], "exploits/*" = ["S"], "tests/*" = ["S101", "S105", "S106", "S107", "S311"] }
